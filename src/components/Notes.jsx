@@ -4,9 +4,9 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 const API_URL = import.meta.env.VITE_API_URL;
 
 function Notes() {
-  const [notes, setNotes] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [notes, setNotes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [form, setForm] = useState(() => {
     const saved = localStorage.getItem("draft");
     return saved ? JSON.parse(saved) : { title: "", body: "" };
@@ -16,25 +16,25 @@ function Notes() {
   const titleRef = useRef(null);
 
   useEffect(() => {
-    let ignore = false
+    let ignore = false;
 
-    async function loadNotes(){
+    async function loadNotes() {
       try {
-        const res = await fetch(API_URL + '/notes')
-        if (!res.ok){
-          throw new Error('The server answered' + res.status)
+        const res = await fetch(API_URL + "/notes");
+        if (!res.ok) {
+          throw new Error("The server answered" + res.status);
         }
-        const data = await res.json()
-        if (!ignore) setNotes(data)
-      }catch (err) {
-        if(!ignore) setError(err.message)
+        const data = await res.json();
+        if (!ignore) setNotes(data);
+      } catch (err) {
+        if (!ignore) setError(err.message);
       }
-    if(!ignore) setLoading(false)
-  }
-    loadNotes()
-    return () => {
-      ignore = true
+      if (!ignore) setLoading(false);
     }
+    loadNotes();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -48,27 +48,38 @@ function Notes() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
 
     const title = form.title.trim();
     const body = form.body.trim();
 
-    if (title === "" || body === "") return;
+    if (!title || !body) return;
 
-    const newNote = {
-      id: Date.now(),
-      title,
-      body,
-    };
-    setNotes([...notes, newNote]);
-    setForm({ title: "", body: "" });
-    titleRef.current.focus();
+    try {
+      const res = await fetch(API_URL + "/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, body }),
+      });
+      if (!res.ok) {
+        throw new Error("The server answered " + res.status);
+      }
+      const newNotes = await res.json();
+      setNotes([...notes, newNotes]);
+      setForm({ title: "", body: "" });
+      titleRef.current.focus();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
-  const handleDelete = useCallback((id) => {
-    setNotes(notes.filter((note) => note.id !== id));
-  }, [notes]);
+  const handleDelete = useCallback(
+    (id) => {
+      setNotes(notes.filter((note) => note.id !== id));
+    },
+    [notes],
+  );
 
   const visibleNotes = useMemo(() => {
     return notes.filter((note) =>
